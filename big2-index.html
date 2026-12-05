@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>大老二</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{
+  --felt:#1d5c3e;--felt2:#174a32;--ink:#f4f6f8;--muted:#b9cfc3;--panel:rgba(0,0,0,.22);--line:rgba(255,255,255,.18);
+  --card:#ffffff;--cardline:#b9c0c8;--red:#c8102e;--black:#14181f;--gold:#f5c518;--ok:#4cc38a;--bad:#ff8a80;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 40%,var(--felt),var(--felt2));color:var(--ink);
+  font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,-apple-system,sans-serif;font-size:16px;
+  touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none;overflow:hidden}
+button{font:inherit;color:var(--black);background:#fff;border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+button.gold{background:var(--gold)}
+input{font:inherit;font-size:16px;border:0;border-radius:10px;min-height:46px;padding:0 12px;width:100%;color:var(--black);-webkit-user-select:text;user-select:text}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px)}
+.screen.on{display:flex}
+.box{max-width:420px;width:100%;margin:auto;display:flex;flex-direction:column;gap:12px}
+h1{font-size:34px;margin:0 0 6px;text-align:center;letter-spacing:4px}
+.sub{color:var(--muted);text-align:center;font-size:14px;margin-top:-8px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.lbl{font-size:13px;color:var(--muted);margin:6px 0 -4px}
+.err{color:var(--bad);min-height:22px;font-size:14px;text-align:center}
+.code{font-size:44px;font-weight:700;letter-spacing:10px;text-align:center}
+.seats{display:flex;flex-direction:column;gap:8px}
+.seat{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:52px}
+.seat .nm{flex:1}
+.seat .tag{font-size:12px;color:var(--muted)}
+.seat button{min-height:36px;font-size:14px;padding:0 10px}
+.note{color:var(--muted);font-size:13px;text-align:center}
+
+/* 遊戲畫面 */
+#game{padding-left:calc(env(safe-area-inset-left) + 8px);padding-right:calc(env(safe-area-inset-right) + 8px)}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.bar .sp{flex:1}
+.bar button{min-height:34px;font-size:13px;padding:0 10px}
+.opp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;text-align:center;min-width:96px;position:relative}
+.opp.turn{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.opp .on{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;margin:0 auto}
+.opp .oc{font-size:13px;color:var(--muted)}
+.opp .os{position:absolute;left:50%;transform:translateX(-50%);bottom:-11px;font-size:12px;background:#000;color:#fff;border-radius:8px;padding:0 6px;white-space:nowrap}
+.opp .os.pass{background:#4b5563}
+.opp .os.warn{background:var(--red)}
+.top{display:flex;justify-content:center;margin-top:6px}
+.mid{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:0}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0}
+.tbl{position:relative;height:84px;width:100%}
+.tinfo{font-size:14px;color:var(--muted);text-align:center;min-height:20px}
+.turnline{font-size:15px;font-weight:600;text-align:center;min-height:22px;white-space:nowrap}
+.turnline.me{color:var(--gold)}
+.handwrap{position:relative;margin-top:6px}
+.hand{position:relative;width:100%}
+.mybar{display:flex;align-items:center;gap:8px;margin:4px 2px 2px;font-size:13px;color:var(--muted)}
+.mybar .sp{flex:1}
+.mybar.turn{color:var(--gold);font-weight:600}
+.acts{display:flex;gap:8px;margin-top:6px}
+.acts button{flex:1;padding:0 6px;font-size:15px;white-space:nowrap}
+.acts .play{background:var(--gold)}
+.hint{font-size:14px;text-align:center;min-height:20px;margin-top:4px;color:var(--muted)}
+.hint.ok{color:var(--ok)}
+.hint.bad{color:var(--bad)}
+
+/* 牌 */
+.c{position:absolute;top:0;background:var(--card);border:1px solid var(--cardline);border-radius:7px;box-shadow:-2px 1px 3px rgba(0,0,0,.28);transition:top .12s}
+.c .ix{position:absolute;top:4%;right:7%;text-align:center;font-weight:700;line-height:1}
+.c .ix b{display:block}
+.c .ix i{font-style:normal;display:block}
+.c .big{position:absolute;left:10%;bottom:8%;line-height:1}
+.c.r{color:var(--red)}
+.c.k{color:var(--black)}
+.c.sel{top:-14px;border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.c.hl{box-shadow:0 0 0 2px #7aa2ff}
+
+/* 結算 */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.ov.on{display:flex}
+.sheet{background:#fff;color:var(--black);border-radius:16px;padding:16px;width:100%;max-width:400px}
+.sheet h2{margin:0 0 10px;font-size:20px;text-align:center}
+.sheet table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.sheet td,.sheet th{padding:8px 4px;border-bottom:1px solid #e5e7eb;text-align:center;font-size:15px}
+.sheet th{font-size:13px;color:#5b6472;font-weight:500}
+.sheet td:first-child,.sheet th:first-child{text-align:left}
+.sheet .pos{color:#11794a;font-weight:700}
+.sheet .neg{color:#b42318}
+.sheet .acts button{background:#14181f;color:#fff}
+.sheet .note{color:#5b6472}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;
+  padding:8px 14px;border-radius:10px;font-size:14px;z-index:30;display:none;max-width:90vw;text-align:center}
+.toast.on{display:block}
+.conn{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;
+  padding:6px 12px;border-radius:10px;font-size:13px;z-index:25;display:none}
+.conn.on{display:block}
+</style>
+</head>
+<body>
+
+<!-- 大廳 -->
+<section class="screen on" id="lobby">
+  <div class="box">
+    <h1>大老二</h1>
+    <div class="sub">和朋友連線玩，空位可以加機器人</div>
+    <div class="lbl">你的名字</div>
+    <input id="name" maxlength="10" placeholder="輸入名字" autocomplete="off">
+    <button class="gold" id="create">建立房間</button>
+    <div class="lbl">加入朋友的房間</div>
+    <div class="row">
+      <input id="joincode" inputmode="numeric" maxlength="4" placeholder="4 碼房號" autocomplete="off">
+      <button id="join" style="flex:0 0 96px">加入</button>
+    </div>
+    <div class="err" id="lerr"></div>
+  </div>
+</section>
+
+<!-- 房間 -->
+<section class="screen" id="room">
+  <div class="box">
+    <div class="note">房號</div>
+    <div class="code" id="rcode">----</div>
+    <button class="ghost" id="copy">複製邀請連結</button>
+    <div class="seats" id="seats"></div>
+    <button class="gold" id="start" hidden>開始遊戲</button>
+    <div class="note" id="rnote"></div>
+    <button class="ghost" id="leave">離開房間</button>
+  </div>
+</section>
+
+<!-- 遊戲 -->
+<section class="screen" id="game">
+  <div class="bar"><span id="gcode"></span><span class="sp"></span><button class="ghost" id="gleave">離開</button></div>
+  <div class="top"><div class="opp" id="o2"></div></div>
+  <div class="mid">
+    <div class="opp" id="o3"></div>
+    <div class="center">
+      <div class="tinfo" id="tinfo"></div>
+      <div class="tbl" id="tbl"></div>
+      <div class="turnline" id="turnline"></div>
+    </div>
+    <div class="opp" id="o1"></div>
+  </div>
+  <div class="mybar" id="mybar"></div>
+  <div class="handwrap"><div class="hand" id="hand"></div></div>
+  <div class="hint" id="hint"></div>
+  <div class="acts">
+    <button class="ghost" id="sort">依花色</button>
+    <button class="ghost" id="tip">提示</button>
+    <button id="pass">Pass</button>
+    <button class="play" id="play">出牌</button>
+  </div>
+</section>
+
+<div class="ov" id="endov">
+  <div class="sheet">
+    <h2 id="endtitle"></h2>
+    <table><thead><tr><th>玩家</th><th>剩牌</th><th>本局</th><th>累計</th></tr></thead><tbody id="endrows"></tbody></table>
+    <div class="acts" style="margin-top:14px"><button id="nextdeal">下一局</button></div>
+    <div class="note" id="endnote" style="margin-top:8px"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="conn" id="conn"></div>
+
+<script>
+// ===== 大老二 規則引擎（前端與 Apps Script 共用） =====
+// 牌號 0..51：rank = floor(id/4)（0=3 … 10=K, 11=A, 12=2），suit = id%4（0♣ 1♦ 2♥ 3♠）
+// 牌號越大，單張越大。
+var B2 = (function () {
+  var RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
+  var SUITS = ['♣', '♦', '♥', '♠'];
+  var FIVE_NAMES = { 1: '順子', 2: '同花', 3: '葫蘆', 4: '鐵支', 5: '同花順' };
+
+  function rank(id) { return Math.floor(id / 4); }
+  function suit(id) { return id % 4; }
+  function label(id) { return RANKS[rank(id)] + SUITS[suit(id)]; }
+
+  function sortIds(ids) { return ids.slice().sort(function (a, b) { return a - b; }); }
+
+  // 順子資訊：回傳 {level, top}（top 是比花色用的那張牌），不是順子回傳 null
+  // A2345 level 0（最小）、34567 level 1 … 10JQKA level 8、23456 level 9（最大）
+  function straightInfo(ids) {
+    var rs = ids.map(rank).sort(function (a, b) { return a - b; });
+    for (var i = 1; i < 5; i++) if (rs[i] === rs[i - 1]) return null;
+    var key = rs.join(',');
+    function cardOfRank(r) { for (var j = 0; j < ids.length; j++) if (rank(ids[j]) === r) return ids[j]; return -1; }
+    if (key === '0,1,2,11,12') return { level: 0, top: cardOfRank(2) };   // A2345，比 5
+    if (key === '0,1,2,3,12') return { level: 9, top: cardOfRank(12) };   // 23456，比 2
+    var ok = true;
+    for (i = 1; i < 5; i++) if (rs[i] !== rs[i - 1] + 1) ok = false;
+    if (!ok || rs[4] > 11) return null;                                   // 不能含 2（JQKA2 等不算）
+    return { level: rs[4] - 3, top: cardOfRank(rs[4]) };                  // 34567 → 1 … 10JQKA → 8
+  }
+
+  // 分類：回傳 {kind:'single'|'pair'|'five', t, key, bomb, name, n} 或 null（不合法）
+  function classify(ids) {
+    if (!ids || !ids.length) return null;
+    var n = ids.length;
+    if (n === 1) return { kind: 'single', t: 0, key: ids[0], bomb: false, name: '單張', n: 1 };
+    if (n === 2) {
+      if (rank(ids[0]) !== rank(ids[1])) return null;
+      return { kind: 'pair', t: 0, key: Math.max(ids[0], ids[1]), bomb: false, name: '對子', n: 2 };
+    }
+    if (n !== 5) return null;
+    var counts = {};
+    ids.forEach(function (id) { var r = rank(id); counts[r] = (counts[r] || 0) + 1; });
+    var groups = Object.keys(counts).map(function (r) { return { r: +r, c: counts[r] }; })
+      .sort(function (a, b) { return b.c - a.c || b.r - a.r; });
+    var flush = ids.every(function (id) { return suit(id) === suit(ids[0]); });
+    var st = straightInfo(ids);
+    var t, key;
+    if (st && flush) { t = 5; key = st.level * 4 + suit(st.top); }
+    else if (groups[0].c === 4) { t = 4; key = groups[0].r; }
+    else if (groups[0].c === 3 && groups[1].c === 2) { t = 3; key = groups[0].r; }
+    else if (flush) { t = 2; key = Math.max.apply(null, ids); }
+    else if (st) { t = 1; key = st.level * 4 + suit(st.top); }
+    else return null;
+    return { kind: 'five', t: t, key: key, bomb: t >= 4, name: FIVE_NAMES[t], n: 5 };
+  }
+
+  // a 能不能壓 b（b 為 null 表示自由出牌）
+  function beats(a, b) {
+    if (!a) return false;
+    if (!b) return true;
+    if (a.bomb && !b.bomb) return true;
+    if (!a.bomb && b.bomb) return false;
+    if (a.bomb && b.bomb) return a.t !== b.t ? a.t > b.t : a.key > b.key;
+    if (a.n !== b.n) return false;
+    if (a.kind === 'five' && a.t !== b.t) return a.t > b.t;
+    return a.key > b.key;
+  }
+
+  // 檢查一手牌能不能出：回傳 {ok, combo, msg}
+  function check(ids, hand, tableCombo, mustClub3) {
+    if (!ids || !ids.length) return { ok: false, msg: '請選牌' };
+    for (var i = 0; i < ids.length; i++) {
+      if (hand.indexOf(ids[i]) < 0) return { ok: false, msg: '手上沒有這張牌' };
+      if (ids.indexOf(ids[i]) !== i) return { ok: false, msg: '重複的牌' };
+    }
+    var c = classify(ids);
+    if (!c) return { ok: false, msg: '不是可以出的牌型' };
+    if (mustClub3 && ids.indexOf(0) < 0) return { ok: false, combo: c, msg: '第一手要包含梅花 3' };
+    if (!beats(c, tableCombo)) return { ok: false, combo: c, msg: tableCombo ? '壓不過桌上的牌' : '不能出' };
+    return { ok: true, combo: c, msg: c.name };
+  }
+
+  // 列出手牌所有合法牌型
+  function allCombos(hand) {
+    var h = sortIds(hand), out = [], i, j;
+    for (i = 0; i < h.length; i++) out.push([h[i]]);
+    for (i = 0; i < h.length; i++) for (j = i + 1; j < h.length; j++)
+      if (rank(h[i]) === rank(h[j])) out.push([h[i], h[j]]);
+    var n = h.length;
+    if (n >= 5) {
+      for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) for (var c = b + 1; c < n; c++)
+        for (var d = c + 1; d < n; d++) for (var e = d + 1; e < n; e++) {
+          var five = [h[a], h[b], h[c], h[d], h[e]];
+          if (classify(five)) out.push(five);
+        }
+    }
+    return out;
+  }
+
+  function legalPlays(hand, tableCombo, mustClub3) {
+    return allCombos(hand).filter(function (ids) {
+      if (mustClub3 && ids.indexOf(0) < 0) return false;
+      return beats(classify(ids), tableCombo);
+    });
+  }
+
+  function newDeck() { var d = []; for (var i = 0; i < 52; i++) d.push(i); return d; }
+  function shuffle(arr, rnd) {
+    rnd = rnd || Math.random;
+    for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+
+  // 計分：沒出完的人剩幾張扣幾分，全部加給贏家
+  function scoreDeal(counts, winner) {
+    var delta = [0, 0, 0, 0], sum = 0;
+    for (var i = 0; i < counts.length; i++) if (i !== winner) { delta[i] = -counts[i]; sum += counts[i]; }
+    delta[winner] = sum;
+    return delta;
+  }
+
+  // ===== 機器人 =====
+  // 把手牌拆成「打算出的單位」：先鐵支/葫蘆（用掉三條），再順子/同花，再對子，剩下單張
+  function plan(hand) {
+    var rest = sortIds(hand), units = [];
+    function take(ids) { ids.forEach(function (id) { rest.splice(rest.indexOf(id), 1); }); units.push(ids); }
+    var guard = 0;
+    while (rest.length >= 5 && guard++ < 6) {
+      var fives = allCombos(rest).filter(function (x) { return x.length === 5; });
+      if (!fives.length) break;
+      // 優先：葫蘆/鐵支（吃掉三條、四條），其次順子/同花；同類型挑最小的
+      fives.sort(function (x, y) {
+        var cx = classify(x), cy = classify(y);
+        var px = (cx.t === 3 || cx.t === 4) ? 0 : 1, py = (cy.t === 3 || cy.t === 4) ? 0 : 1;
+        if (px !== py) return px - py;
+        // 順子/同花：少拆對子的優先
+        var bx = brokenPairs(x, rest), by = brokenPairs(y, rest);
+        if (bx !== by) return bx - by;
+        return cx.t !== cy.t ? cx.t - cy.t : cx.key - cy.key;
+      });
+      var best = fives[0], cb = classify(best);
+      if ((cb.t === 1 || cb.t === 2) && brokenPairs(best, rest) >= 2) break;
+      take(best);
+    }
+    var i = 0;
+    while (i < rest.length - 1) {
+      if (rank(rest[i]) === rank(rest[i + 1])) take([rest[i], rest[i + 1]]);
+      else i++;
+    }
+    rest.slice().forEach(function (id) { take([id]); });
+    return units;
+  }
+  function brokenPairs(ids, pool) {
+    var n = 0;
+    ids.forEach(function (id) {
+      var same = pool.filter(function (x) { return rank(x) === rank(id); }).length;
+      var used = ids.filter(function (x) { return rank(x) === rank(id); }).length;
+      if (same >= 2 && used < same) n++;
+    });
+    return n;
+  }
+  function maxRank(ids) { return Math.max.apply(null, ids.map(rank)); }
+  function sameSet(a, b) { if (a.length !== b.length) return false; var x = sortIds(a), y = sortIds(b); for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; }
+
+  // ctx: {hand, table(combo or null), tableSeat, mustClub3, counts:[4], me}
+  function botMove(ctx) {
+    var hand = ctx.hand, table = ctx.table, me = ctx.me;
+    var counts = ctx.counts;
+    var opps = [0, 1, 2, 3].filter(function (s) { return s !== me; });
+    var minOpp = Math.min.apply(null, opps.map(function (s) { return counts[s]; }));
+    var nextSeat = (me + 1) % 4;
+    var legal = legalPlays(hand, table, ctx.mustClub3);
+    if (!legal.length) return null;
+    // 整手牌一次出完
+    for (var i = 0; i < legal.length; i++) if (legal[i].length === hand.length) return legal[i];
+
+    var units = plan(hand);
+    function isUnit(ids) { return units.some(function (u) { return sameSet(u, ids); }); }
+
+    if (!table) {
+      // 自由出牌
+      var cands = units.slice();
+      if (ctx.mustClub3) {
+        var withClub = legal.filter(function (x) { return x.indexOf(0) >= 0; });
+        var unitClub = cands.filter(function (u) { return u.indexOf(0) >= 0; });
+        if (unitClub.length) return unitClub[0];
+        return withClub.sort(function (a, b) { return b.length - a.length; })[0];
+      }
+      var nonBomb = cands.filter(function (u) { var c = classify(u); return !c.bomb; });
+      if (nonBomb.length) cands = nonBomb;
+      // 下家只剩 1 張：盡量不要出單張；要出就出最大的
+      if (counts[nextSeat] === 1) {
+        var multi = cands.filter(function (u) { return u.length > 1; });
+        if (multi.length) cands = multi;
+        else return [Math.max.apply(null, hand)];
+      }
+      cands.sort(function (a, b) {
+        var ma = maxRank(a), mb = maxRank(b);
+        if (ma !== mb) return ma - mb;
+        return b.length - a.length;
+      });
+      // 低牌中優先出張數多的（五張 > 對子 > 單張），避免卡住
+      var low = cands.filter(function (u) { return maxRank(u) <= 8; });
+      if (low.length) {
+        low.sort(function (a, b) { return b.length - a.length || maxRank(a) - maxRank(b); });
+        if (Math.random() < 0.5) return low[0];
+      }
+      return cands[0];
+    }
+
+    // 跟牌
+    var opponentDanger = minOpp <= 2;
+    var nonBombLegal = legal.filter(function (x) { return !classify(x).bomb; });
+    var bombLegal = legal.filter(function (x) { return classify(x).bomb; });
+    function weakest(list) {
+      return list.slice().sort(function (a, b) {
+        var ca = classify(a), cb = classify(b);
+        if (ca.t !== cb.t) return ca.t - cb.t;
+        return ca.key - cb.key;
+      })[0];
+    }
+    // 對手快贏了：單張出最大的
+    if (opponentDanger && table.kind === 'single' && nonBombLegal.length) {
+      return nonBombLegal.sort(function (a, b) { return b[0] - a[0]; })[0];
+    }
+    var unitPlays = nonBombLegal.filter(isUnit);
+    var choice = null;
+    if (unitPlays.length) choice = weakest(unitPlays);
+    else if (nonBombLegal.length) {
+      var w = weakest(nonBombLegal);
+      // 拆牌：只在牌少、對手快贏、或拆的是小牌時
+      if (hand.length <= 6 || minOpp <= 4 || maxRank(w) <= 7) choice = w;
+    }
+    if (choice) {
+      // 太早用 2：對手牌還多、自己牌還多時保留
+      var hasTwo = choice.some(function (id) { return rank(id) === 12; });
+      if (hasTwo && choice.length === 1 && minOpp > 6 && hand.length > 8 && rank(table.key) < 9) return null;
+      // 隊友概念不存在：每個人都是對手
+      return choice;
+    }
+    if (bombLegal.length) {
+      var rest = hand.length - 5;
+      if (minOpp <= 3 || rest <= 3) return weakest(bombLegal);
+    }
+    return null;
+  }
+
+  return {
+    RANKS: RANKS, SUITS: SUITS, rank: rank, suit: suit, label: label, sortIds: sortIds,
+    classify: classify, beats: beats, check: check, allCombos: allCombos, legalPlays: legalPlays,
+    newDeck: newDeck, shuffle: shuffle, scoreDeal: scoreDeal, plan: plan, botMove: botMove,
+    straightInfo: straightInfo
+  };
+})();
+
+</script>
+<script>
+(function(){
+'use strict';
+// ===================== 共用小工具 =====================
+function $(id){return document.getElementById(id);}
+var _q=new URLSearchParams(location.search),NS=_q.get('local')==='1'?(_q.get('pid')||''):'';
+function ls(k,v){k=NS+k;try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null;}}
+function rid(n){var s='',a='abcdefghijklmnopqrstuvwxyz0123456789';for(var i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s;}
+var PID=ls('big2-pid')||rid(12);ls('big2-pid',PID);
+var toastT=null;
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on');},2200);}
+function show(id){['lobby','room','game'].forEach(function(s){$(s).classList.toggle('on',s===id);});}
+var BOT_NAMES=['機器人 A','機器人 B','機器人 C'];
+var PEER_PREFIX='lsq-big2-';
+var params=new URLSearchParams(location.search);
+var LOCAL=params.get('local')==='1';   // 測試用：同一瀏覽器多分頁，用 BroadcastChannel 取代 PeerJS
+
+// ===================== 連線層 =====================
+// Host: listen(code, onConn) ; Guest: connect(code) -> conn
+// conn: send(obj), onData(fn), onClose(fn), close()
+var Net=(function(){
+  if(LOCAL){
+    var bc=new BroadcastChannel('big2-local');
+    var hosts={};      // code -> handler（本分頁擔任房主）
+    var conns={};      // connId -> {onData,onClose}
+    bc.onmessage=function(ev){
+      var m=ev.data;
+      if(m.k==='open'&&hosts[m.code]){
+        var c=makeConn(m.id,m.code,'h');
+        hosts[m.code](c);
+        bc.postMessage({k:'ack',id:m.id});
+      }else if(m.k==='ack'&&conns[m.id]&&conns[m.id].side==='g'){conns[m.id].opened();}
+      else if(m.k==='msg'&&conns[m.id]&&conns[m.id].side!==m.from){conns[m.id].fire(m.d);}
+      else if(m.k==='close'&&conns[m.id]&&conns[m.id].side!==m.from){conns[m.id].closed();}
+    };
+    function makeConn(id,code,side){
+      var h={data:[],close:[]},o={side:side};
+      o.fire=function(d){h.data.forEach(function(f){f(d);});};
+      o.closed=function(){if(o.dead)return;o.dead=true;h.close.forEach(function(f){f();});delete conns[id];};
+      o.opened=function(){};
+      o.api={send:function(d){if(!o.dead)bc.postMessage({k:'msg',id:id,from:side,d:JSON.parse(JSON.stringify(d))});},
+        onData:function(f){h.data.push(f);},onClose:function(f){h.close.push(f);},
+        close:function(){bc.postMessage({k:'close',id:id,from:side});o.closed();}};
+      conns[id]=o;return o.api;
+    }
+    window.addEventListener('beforeunload',function(){Object.keys(conns).forEach(function(id){bc.postMessage({k:'close',id:id,from:conns[id].side});});});
+    return {
+      listen:function(code,onConn,ok,fail){hosts[code]=onConn;ok();},
+      stop:function(code){delete hosts[code];},
+      connect:function(code,ok,fail){
+        var id=rid(8),c=makeConn(id,code,'g'),done=false;
+        conns[id].opened=function(){if(done)return;done=true;ok(c);};
+        bc.postMessage({k:'open',id:id,code:code});
+        setTimeout(function(){if(!done){done=true;delete conns[id];fail('找不到這個房間');}},2500);
+      }
+    };
+  }
+  var peer=null;
+  function wrap(dc){
+    var api={send:function(d){try{if(dc.open)dc.send(d);}catch(e){}},
+      onData:function(f){dc.on('data',f);},onClose:function(f){dc.on('close',f);dc.on('error',f);},
+      close:function(){try{dc.close();}catch(e){}}};
+    return api;
+  }
+  function newPeer(id){
+    if(peer){try{peer.destroy();}catch(e){}}
+    var opts={debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}};
+    peer=id?new Peer(id,opts):new Peer(opts);
+    return peer;
+  }
+  return {
+    listen:function(code,onConn,ok,fail){
+      if(typeof Peer==='undefined'){fail('連線元件載入失敗，請檢查網路後重新整理');return;}
+      var p=newPeer(PEER_PREFIX+code),opened=false;
+      p.on('open',function(){opened=true;ok();});
+      p.on('connection',function(dc){dc.on('open',function(){onConn(wrap(dc));});});
+      p.on('disconnected',function(){try{p.reconnect();}catch(e){}});
+      p.on('error',function(e){if(!opened)fail(e&&e.type==='unavailable-id'?'taken':'無法建立房間（'+(e&&e.type||'網路')+'）');});
+    },
+    stop:function(){if(peer){try{peer.destroy();}catch(e){}peer=null;}},
+    connect:function(code,ok,fail){
+      if(typeof Peer==='undefined'){fail('連線元件載入失敗，請檢查網路後重新整理');return;}
+      var p=newPeer(null),done=false;
+      var timer=setTimeout(function(){if(!done){done=true;fail('連不上房間：房號錯誤、房主不在線上，或網路擋住連線');}},15000);
+      p.on('open',function(){
+        var dc=p.connect(PEER_PREFIX+code,{reliable:true});
+        dc.on('open',function(){if(done)return;done=true;clearTimeout(timer);ok(wrap(dc));});
+      });
+      p.on('error',function(e){if(done)return;done=true;clearTimeout(timer);
+        fail(e&&e.type==='peer-unavailable'?'找不到這個房間（房號錯誤或房主已離開）':'連線失敗（'+(e&&e.type||'網路')+'）');});
+    }
+  };
+})();
+
+// ===================== 房主：遊戲引擎 =====================
+var Host=null;
+function makeHost(code,saved){
+  var st=saved||{code:code,phase:'lobby',deal:0,seats:[null,null,null,null],hands:[[],[],[],[]],turn:0,table:null,
+    passed:[false,false,false,false],first:true,last:null,result:null};
+  var conns={};   // pid -> conn
+  var botTimer=null;
+  function save(){ls('big2-host',JSON.stringify(st));}
+  function seatOf(pid){for(var i=0;i<4;i++)if(st.seats[i]&&st.seats[i].pid===pid)return i;return -1;}
+  function counts(){return st.hands.map(function(h){return h.length;});}
+  function viewFor(pid){
+    var me=seatOf(pid);
+    return {t:'state',code:st.code,phase:st.phase,me:me,deal:st.deal,
+      seats:st.seats.map(function(s,i){return s&&{name:s.name,type:s.type,score:s.score,offline:!!s.offline,count:st.hands[i].length,passed:st.passed[i]};}),
+      hand:me>=0?st.hands[me].slice():[],turn:st.turn,table:st.table,first:st.first,last:st.last,result:st.result,
+      reveal:st.phase==='end'?st.hands:null};
+  }
+  function broadcast(){
+    save();
+    Object.keys(conns).forEach(function(pid){conns[pid].send(viewFor(pid));});
+    onLocalState(viewFor(PID));
+    scheduleBot();
+  }
+  function seatName(i){return st.seats[i]?st.seats[i].name:'';}
+  function addPlayer(pid,name){
+    var s=seatOf(pid);
+    if(s>=0){st.seats[s].name=name||st.seats[s].name;st.seats[s].offline=false;return s;}
+    if(st.phase!=='lobby')return -2;
+    for(var i=0;i<4;i++)if(!st.seats[i]){st.seats[i]={pid:pid,name:name||('玩家'+(i+1)),type:'human',score:0,offline:false};return i;}
+    return -1;
+  }
+  function deal(){
+    var deck=B2.shuffle(B2.newDeck());
+    for(var i=0;i<4;i++)st.hands[i]=B2.sortIds(deck.slice(i*13,i*13+13));
+    for(i=0;i<4;i++)if(st.hands[i].indexOf(0)>=0)st.turn=i;
+    st.table=null;st.passed=[false,false,false,false];st.first=true;st.last=null;st.result=null;st.phase='play';st.deal++;
+  }
+  function play(seat,ids){
+    if(st.phase!=='play'||seat!==st.turn)return '還沒輪到你';
+    var chk=B2.check(ids,st.hands[seat],st.table&&st.table.combo,st.first);
+    if(!chk.ok)return chk.msg;
+    st.hands[seat]=st.hands[seat].filter(function(x){return ids.indexOf(x)<0;});
+    st.table={seat:seat,ids:B2.sortIds(ids),combo:chk.combo};
+    st.first=false;st.passed=[false,false,false,false];
+    st.last={seat:seat,text:seatName(seat)+' 出了'+chk.combo.name};
+    if(!st.hands[seat].length){
+      var cs=counts(),delta=B2.scoreDeal(cs,seat);
+      for(var i=0;i<4;i++)st.seats[i].score+=delta[i];
+      st.result={winner:seat,delta:delta,counts:cs};st.phase='end';
+    }else advance();
+    return null;
+  }
+  function pass(seat){
+    if(st.phase!=='play'||seat!==st.turn)return '還沒輪到你';
+    if(!st.table)return '自由出牌，不能 Pass';
+    st.passed[seat]=true;st.last={seat:seat,text:seatName(seat)+' Pass'};
+    advance();return null;
+  }
+  function advance(){
+    st.turn=(st.turn+1)%4;
+    if(st.table&&st.turn===st.table.seat){st.table=null;st.passed=[false,false,false,false];}
+  }
+  function isAuto(i){var s=st.seats[i];return s&&(s.type==='bot'||s.offline);}
+  function scheduleBot(){
+    clearTimeout(botTimer);
+    if(st.phase!=='play'||!isAuto(st.turn))return;
+    var delay=st.seats[st.turn].type==='bot'?(700+Math.random()*500):2500;
+    botTimer=setTimeout(function(){
+      if(st.phase!=='play'||!isAuto(st.turn))return;
+      var i=st.turn;
+      var mv=B2.botMove({hand:st.hands[i],table:st.table&&st.table.combo,mustClub3:st.first,counts:counts(),me:i});
+      if(mv)play(i,mv);else if(st.table)pass(i);else play(i,[st.hands[i][0]]);
+      broadcast();
+    },delay);
+  }
+  function handle(pid,m){
+    var s=seatOf(pid),err=null;
+    if(m.a==='play')err=play(s,m.ids);
+    else if(m.a==='pass')err=pass(s);
+    else if(m.a==='leave'){
+      if(s>=0){
+        if(st.phase==='lobby'&&pid!==PID)st.seats[s]=null;
+        else if(st.seats[s])st.seats[s].offline=true;
+      }
+    }
+    return err;
+  }
+  var api={
+    st:st,
+    start:function(ok,fail){
+      Net.listen(code,function(conn){
+        var pid=null,lastSeen=Date.now(),hb=null;
+        conn.onData(function(m){
+          lastSeen=Date.now();
+          if(!m||typeof m!=='object')return;
+          if(m.a==='hello'){
+            pid=String(m.pid||'');
+            var r=addPlayer(pid,String(m.name||'').slice(0,10));
+            if(r===-1){conn.send({t:'err',msg:'房間已滿',fatal:true});return;}
+            if(r===-2){conn.send({t:'err',msg:'遊戲已經開始，無法加入',fatal:true});return;}
+            if(conns[pid]&&conns[pid]!==conn){try{conns[pid].close();}catch(e){}}
+            conns[pid]=conn;
+            hb=setInterval(function(){
+              if(Date.now()-lastSeen>15000){var i=seatOf(pid);if(i>=0&&!st.seats[i].offline){st.seats[i].offline=true;broadcast();}}
+            },5000);
+            broadcast();return;
+          }
+          if(m.a==='ping'){
+            var i2=seatOf(pid);if(i2>=0&&st.seats[i2].offline){st.seats[i2].offline=false;broadcast();}
+            return;
+          }
+          if(!pid)return;
+          var err=handle(pid,m);
+          if(err)conn.send({t:'err',msg:err});
+          broadcast();
+        });
+        conn.onClose(function(){
+          clearInterval(hb);
+          if(pid&&conns[pid]===conn){delete conns[pid];var i=seatOf(pid);
+            if(i>=0){if(st.phase==='lobby')st.seats[i]=null;else st.seats[i].offline=true;broadcast();}}
+        });
+      },ok,fail);
+    },
+    local:function(m){var err=handle(PID,m);if(err)toast(err);broadcast();},
+    join:function(name){addPlayer(PID,name);if(st.seats[seatOf(PID)])st.seats[seatOf(PID)].offline=false;broadcast();},
+    addBot:function(i){if(st.phase!=='lobby'||st.seats[i])return;var used=st.seats.filter(Boolean).map(function(s){return s.name;});
+      var nm=BOT_NAMES.filter(function(n){return used.indexOf(n)<0;})[0]||'機器人';
+      st.seats[i]={pid:'bot-'+rid(6),name:nm,type:'bot',score:0};broadcast();},
+    remove:function(i){if(st.phase!=='lobby'||!st.seats[i]||st.seats[i].pid===PID)return;
+      var pid=st.seats[i].pid;st.seats[i]=null;if(conns[pid]){conns[pid].send({t:'err',msg:'你已被移出房間',fatal:true});}broadcast();},
+    begin:function(){if(st.seats.filter(Boolean).length<4){toast('還有空位，請加機器人或等朋友加入');return;}deal();broadcast();},
+    next:function(){if(st.phase!=='end')return;deal();broadcast();},
+    close:function(){Object.keys(conns).forEach(function(pid){conns[pid].send({t:'err',msg:'房主已關閉房間',fatal:true});});
+      clearTimeout(botTimer);Net.stop(code);ls('big2-host',null);},
+    broadcast:broadcast
+  };
+  return api;
+}
+
+// ===================== 玩家端 =====================
+var V=null;            // 目前畫面狀態
+var guestConn=null,guestCode=null,pingT=null,reconnT=null,connShowT=null;
+var sel=[];             // 選取的牌
+var sortMode=ls('big2-sort')||'rank';
+var tipIdx=-1,tipList=null;
+
+function myName(){var n=$('name').value.trim();return n||'玩家';}
+$('name').value=ls('big2-name')||'';
+$('name').addEventListener('input',function(){ls('big2-name',$('name').value.trim());});
+if(params.get('r'))$('joincode').value=params.get('r').replace(/\D/g,'').slice(0,4);
+
+function sendAction(m){
+  if(Host)Host.local(m);
+  else if(guestConn)guestConn.send(m);
+}
+
+function createRoom(tries){
+  tries=tries||0;
+  var code=String(1000+Math.floor(Math.random()*9000));
+  $('lerr').textContent='建立中…';
+  var h=makeHost(code,null);
+  h.start(function(){
+    Host=h;$('lerr').textContent='';ls('big2-session',JSON.stringify({role:'host',code:code}));
+    Host.join(myName());
+  },function(err){
+    if(err==='taken'&&tries<5)return createRoom(tries+1);
+    $('lerr').textContent=err==='taken'?'建立失敗，請再試一次':err;
+  });
+}
+function resumeHost(saved,tries){
+  tries=tries||0;
+  var h=makeHost(saved.code,saved);
+  h.start(function(){Host=h;Host.join(myName());},function(err){
+    if(tries<6){setConn('房間恢復中…');setTimeout(function(){resumeHost(saved,tries+1);},3000);}
+    else{setConn('');ls('big2-session',null);ls('big2-host',null);$('lerr').textContent='房間無法恢復，請重新建立';show('lobby');}
+  });
+}
+function joinRoom(code,silent){
+  if(!/^\d{4}$/.test(code)){$('lerr').textContent='請輸入 4 碼房號';return;}
+  if(!silent)$('lerr').textContent='連線中…';
+  Net.connect(code,function(conn){
+    guestConn=conn;guestCode=code;$('lerr').textContent='';setConn('');
+    ls('big2-session',JSON.stringify({role:'guest',code:code}));
+    conn.onData(function(m){
+      if(!m)return;
+      if(m.t==='state')onLocalState(m);
+      else if(m.t==='err'){toast(m.msg);if(m.fatal){endSession();$('lerr').textContent=m.msg;}}
+    });
+    conn.onClose(function(){if(guestConn!==conn)return;guestConn=null;lostConn();});
+    conn.send({a:'hello',pid:PID,name:myName()});
+    clearInterval(pingT);pingT=setInterval(function(){if(guestConn)guestConn.send({a:'ping'});},5000);
+  },function(err){
+    if(silent){lostConn();return;}
+    $('lerr').textContent=err;show('lobby');
+  });
+}
+function lostConn(){
+  if(!guestCode)return;
+  setConn('與房主的連線中斷，重新連線中…',2500);
+  clearTimeout(reconnT);reconnT=setTimeout(function(){if(guestCode&&!guestConn)joinRoom(guestCode,true);},3000);
+}
+function setConn(msg,delay){
+  clearTimeout(connShowT);
+  if(!msg){$('conn').classList.remove('on');return;}
+  connShowT=setTimeout(function(){$('conn').textContent=msg;$('conn').classList.add('on');},delay||0);
+}
+function endSession(){
+  if(Host){Host.close();Host=null;}
+  if(guestConn){var c=guestConn;guestConn=null;try{c.send({a:'leave'});}catch(e){}setTimeout(function(){c.close();},200);}
+  guestCode=null;clearInterval(pingT);clearTimeout(reconnT);setConn('');
+  ls('big2-session',null);V=null;sel=[];show('lobby');releaseWake();
+}
+
+$('create').onclick=function(){if(!$('name').value.trim()){$('lerr').textContent='請先輸入名字';return;}createRoom();};
+$('join').onclick=function(){if(!$('name').value.trim()){$('lerr').textContent='請先輸入名字';return;}joinRoom($('joincode').value.trim());};
+$('leave').onclick=function(){endSession();};
+var leaveArm=false,leaveT=null;
+$('gleave').onclick=function(){
+  if(!leaveArm){leaveArm=true;$('gleave').textContent=Host?'確定？房間會關閉':'確定離開？';leaveT=setTimeout(function(){leaveArm=false;$('gleave').textContent='離開';},3000);return;}
+  clearTimeout(leaveT);leaveArm=false;$('gleave').textContent='離開';endSession();
+};
+$('copy').onclick=function(){
+  if(!V)return;
+  var url=location.origin+location.pathname+'?r='+V.code;
+  var done=function(){toast('已複製邀請連結');};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,function(){prompt('複製這個連結',url);});
+  else prompt('複製這個連結',url);
+};
+$('start').onclick=function(){if(Host)Host.begin();};
+$('nextdeal').onclick=function(){if(Host)Host.next();};
+
+// 螢幕常亮
+var wake=null;
+function keepAwake(){if(wake||!('wakeLock' in navigator))return;navigator.wakeLock.request('screen').then(function(w){wake=w;w.addEventListener('release',function(){wake=null;});}).catch(function(){});}
+function releaseWake(){if(wake){try{wake.release();}catch(e){}wake=null;}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&V)keepAwake();});
+
+// ===================== 畫面 =====================
+function onLocalState(v){
+  var prevPhase=V&&V.phase,prevHand=V&&V.hand?V.hand.join(','):'';
+  V=v;keepAwake();
+  if(v.hand.join(',')!==prevHand){sel=sel.filter(function(id){return v.hand.indexOf(id)>=0;});tipList=null;tipIdx=-1;}
+  if(v.phase==='lobby'){show('room');renderRoom();}
+  else{show('game');renderGame();}
+  if(v.phase==='end'&&prevPhase!=='end')renderEnd();
+  $('endov').classList.toggle('on',v.phase==='end');
+}
+function renderRoom(){
+  $('rcode').textContent=V.code;
+  var box=$('seats');box.innerHTML='';
+  V.seats.forEach(function(s,i){
+    var d=document.createElement('div');d.className='seat';
+    var nm=document.createElement('div');nm.className='nm';
+    if(s){nm.textContent=s.name+(i===V.me?'（你）':'');var tg=document.createElement('div');tg.className='tag';
+      tg.textContent=(i===0?'房主':s.type==='bot'?'機器人':'玩家')+(s.offline?'・離線':'');nm.appendChild(tg);}
+    else nm.textContent='（空位）';
+    d.appendChild(nm);
+    if(Host&&!s){var b=document.createElement('button');b.textContent='加機器人';b.onclick=function(){Host.addBot(i);};d.appendChild(b);}
+    if(Host&&s&&i!==V.me){var r=document.createElement('button');r.className='ghost';r.textContent='移除';r.onclick=function(){Host.remove(i);};d.appendChild(r);}
+    box.appendChild(d);
+  });
+  var full=V.seats.filter(Boolean).length===4;
+  $('start').hidden=!Host;$('start').disabled=!full;
+  $('rnote').textContent=Host?(full?'人到齊了，可以開始':'把房號或連結傳給朋友；空位可以加機器人'):'等待房主開始遊戲';
+}
+function rel(i){return (i-V.me+4)%4;}
+function seatAt(r){return (V.me+r)%4;}
+function renderOpp(el,i){
+  var s=V.seats[i];el.className='opp'+(V.phase==='play'&&V.turn===i?' turn':'');el.innerHTML='';
+  if(!s)return;
+  var n=document.createElement('div');n.className='on';n.textContent=s.name;el.appendChild(n);
+  var c=document.createElement('div');c.className='oc';c.textContent='剩 '+s.count+' 張・'+s.score+' 分';el.appendChild(c);
+  var tag=null,cls='';
+  if(s.offline){tag='離線・代打';}
+  else if(V.phase==='play'&&s.count===1){tag='剩 1 張';cls=' warn';}
+  else if(V.phase==='play'&&s.passed){tag='Pass';cls=' pass';}
+  else if(s.type==='bot'){tag='機器人';cls=' pass';}
+  if(tag){var t=document.createElement('div');t.className='os'+cls;t.textContent=tag;el.appendChild(t);}
+}
+function cardEl(id,w){
+  var d=document.createElement('div');var s=B2.suit(id);
+  d.className='c '+((s===1||s===2)?'r':'k');
+  d.style.width=w+'px';d.style.height=Math.round(w*1.42)+'px';
+  var ix=document.createElement('div');ix.className='ix';
+  var b=document.createElement('b');b.textContent=B2.RANKS[B2.rank(id)];b.style.fontSize=Math.round(w*0.28)+'px';
+  var i=document.createElement('i');i.textContent=B2.SUITS[s];i.style.fontSize=Math.round(w*0.25)+'px';
+  ix.appendChild(b);ix.appendChild(i);d.appendChild(ix);
+  d.dataset.id=id;
+  return d;
+}
+function orderHand(h){
+  // 左邊大、右邊小
+  var a=h.slice();
+  if(sortMode==='suit')a.sort(function(x,y){return B2.suit(y)-B2.suit(x)||y-x;});
+  else a.sort(function(x,y){return y-x;});
+  return a;
+}
+function layoutRow(box,ids,maxW,cardW,opts){
+  box.innerHTML='';
+  var n=ids.length;if(!n){box.style.height='0px';return;}
+  var cw=cardW,step=n>1?Math.min((maxW-cw)/(n-1),cw*0.62):0;
+  var total=cw+step*(n-1),off=Math.max(0,(maxW-total)/2);
+  box.style.height=Math.round(cw*1.42)+'px';
+  ids.forEach(function(id,k){
+    var d=cardEl(id,cw);d.style.left=Math.round(off+k*step)+'px';d.style.zIndex=100-k;
+    if(k===0){var big=document.createElement('div');big.className='big';big.textContent=B2.SUITS[B2.suit(id)];big.style.fontSize=Math.round(cw*0.45)+'px';d.appendChild(big);}
+    if(opts&&opts.sel&&opts.sel.indexOf(id)>=0)d.classList.add('sel');
+    if(opts&&opts.onTap)d.addEventListener('click',function(){opts.onTap(id);});
+    box.appendChild(d);
+  });
+}
+function myTurn(){return V&&V.phase==='play'&&V.turn===V.me;}
+function renderGame(){
+  $('gcode').textContent='房號 '+V.code+'・第 '+V.deal+' 局';
+  renderOpp($('o1'),seatAt(1));renderOpp($('o2'),seatAt(2));renderOpp($('o3'),seatAt(3));
+  // 桌面
+  var tbl=$('tbl'),tw=tbl.clientWidth||200;
+  if(V.table){
+    layoutRow(tbl,orderHand(V.table.ids).length?V.table.ids.slice().sort(function(a,b){return b-a;}):[],tw,Math.min(52,tw/3.2));
+    $('tinfo').textContent=V.seats[V.table.seat].name+'：'+V.table.combo.name;
+  }else{
+    tbl.innerHTML='';tbl.style.height='84px';
+    $('tinfo').textContent=V.phase==='play'?(V.first?'第一手要包含梅花 3':'自由出牌'):'';
+  }
+  var tl=$('turnline');
+  if(V.phase==='play'){
+    var t=V.turn;
+    tl.textContent=t===V.me?(V.table?'輪到你了':'輪到你・自由出牌'):'輪到 '+V.seats[t].name;
+    tl.className='turnline'+(t===V.me?' me':'');
+  }else tl.textContent='';
+  var me=V.seats[V.me];
+  var mb=$('mybar');mb.className='mybar'+(myTurn()?' turn':'');
+  mb.innerHTML='';var a=document.createElement('span');a.textContent=(me?me.name:'')+'・剩 '+V.hand.length+' 張・'+(me?me.score:0)+' 分';
+  var sp=document.createElement('span');sp.className='sp';var lst=document.createElement('span');lst.textContent=V.last?V.last.text:'';
+  mb.appendChild(a);mb.appendChild(sp);mb.appendChild(lst);
+  renderHand();
+  $('sort').textContent=sortMode==='rank'?'依花色':'依點數';
+}
+function renderHand(){
+  var box=$('hand'),w=box.clientWidth||340;
+  var cw=Math.max(44,Math.min(64,w/5.4));
+  layoutRow(box,orderHand(V.hand),w,cw,{sel:sel,onTap:function(id){
+    var i=sel.indexOf(id);if(i>=0)sel.splice(i,1);else sel.push(id);tipIdx=-1;renderHand();
+  }});
+  updateHint();
+}
+function updateHint(){
+  var h=$('hint'),turn=myTurn();
+  $('pass').disabled=!turn||!V.table;
+  $('tip').disabled=!turn;
+  if(V.phase!=='play'){h.textContent='';$('play').disabled=true;return;}
+  if(!sel.length){h.className='hint';h.textContent=turn?(V.first&&V.hand.indexOf(0)>=0?'選牌出牌（要包含梅花 3）':'選牌出牌，或按 Pass'):'';$('play').disabled=true;return;}
+  var chk=B2.check(sel,V.hand,V.table&&V.table.combo,V.first);
+  var c=B2.classify(sel);
+  if(chk.ok){h.className='hint ok';h.textContent=c.name+(turn?'':'（還沒輪到你）');}
+  else{h.className='hint bad';h.textContent=c?c.name+'：'+chk.msg:chk.msg;}
+  $('play').disabled=!(turn&&chk.ok);
+}
+$('play').onclick=function(){if(!myTurn())return;var ids=sel.slice();sel=[];sendAction({a:'play',ids:ids});};
+$('pass').onclick=function(){if(!myTurn())return;sel=[];sendAction({a:'pass'});};
+$('sort').onclick=function(){sortMode=sortMode==='rank'?'suit':'rank';ls('big2-sort',sortMode);renderGame();};
+$('tip').onclick=function(){
+  if(!myTurn())return;
+  if(!tipList){
+    tipList=B2.legalPlays(V.hand,V.table&&V.table.combo,V.first).sort(function(a,b){
+      var ca=B2.classify(a),cb=B2.classify(b);
+      if(ca.bomb!==cb.bomb)return ca.bomb?1:-1;
+      if(ca.n!==cb.n)return ca.n-cb.n;
+      if(ca.t!==cb.t)return ca.t-cb.t;
+      return ca.key-cb.key;
+    });
+  }
+  if(!tipList.length){toast('沒有壓得過的牌，只能 Pass');return;}
+  tipIdx=(tipIdx+1)%tipList.length;sel=tipList[tipIdx].slice();renderHand();
+};
+function renderEnd(){
+  var r=V.result;if(!r)return;
+  $('endtitle').textContent=V.seats[r.winner].name+' 贏了這局';
+  var tb=$('endrows');tb.innerHTML='';
+  V.seats.forEach(function(s,i){
+    var tr=document.createElement('tr');
+    var d=r.delta[i];
+    [s.name+(i===V.me?'（你）':''),String(r.counts[i]),(d>0?'+':'')+d,String(s.score)].forEach(function(x,k){
+      var td=document.createElement('td');td.textContent=x;if(k===2)td.className=d>0?'pos':d<0?'neg':'';tr.appendChild(td);});
+    tb.appendChild(tr);
+  });
+  $('nextdeal').hidden=!Host;
+  $('endnote').textContent=Host?'':'等待房主開始下一局';
+}
+window.addEventListener('resize',function(){if(V&&V.phase!=='lobby')renderGame();});
+
+// ===================== 啟動：恢復上次的房間 =====================
+(function boot(){
+  var s=null;try{s=JSON.parse(ls('big2-session')||'null');}catch(e){}
+  if(s&&s.role==='host'){var saved=null;try{saved=JSON.parse(ls('big2-host')||'null');}catch(e){}
+    if(saved&&saved.code===s.code){resumeHost(saved);return;}
+    ls('big2-session',null);}
+  if(s&&s.role==='guest'){guestCode=s.code;joinRoom(s.code,true);setConn('重新連線中…',600);return;}
+})();
+
+// 測試用掛勾
+window.__big2={get V(){return V;},get Host(){return Host;},B2:B2};
+})();
+</script>
+</body>
+</html>
